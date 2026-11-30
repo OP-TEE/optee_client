@@ -1149,7 +1149,7 @@ CK_RV ck_get_attribute_value(CK_SESSION_HANDLE session,
 	if (count && !attribs)
 		return CKR_ARGUMENTS_BAD;
 
-	rv = serialize_ck_attributes(&sattr, attribs, count);
+	rv = serialize_ck_attributes_query(&sattr, attribs, count);
 	if (rv)
 		goto bail;
 
