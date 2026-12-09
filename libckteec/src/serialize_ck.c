@@ -588,6 +588,12 @@ static CK_RV serialize_mecha_hkdf_derive_param(struct serializer *obj,
 	CK_RV rv = CKR_GENERAL_ERROR;
 	size_t params_size = 0;
 
+	if (!params)
+		return CKR_MECHANISM_PARAM_INVALID;
+
+	if (mecha->ulParameterLen != sizeof(*params))
+		return CKR_ARGUMENTS_BAD;
+
 	if (params->ulSaltLen > UINT32_MAX ||
 	    params->ulInfoLen > UINT32_MAX ||
 	    params->ulSaltLen >
