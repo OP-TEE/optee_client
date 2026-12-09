@@ -295,7 +295,7 @@ static TEEC_Result read_mmc_sysfs_hex(uint16_t dev_id, const char *file, uint8_t
 		return TEEC_ERROR_ITEM_NOT_FOUND;
 	}
 
-	ret = readn(fd, buf, sizeof(buf));
+	ret = readn(fd, buf, sizeof(buf) - 1);
 	if (ret < 0) {
 		EMSG("Read error (%s)", strerror(errno));
 		status = TEEC_ERROR_NO_DATA;
