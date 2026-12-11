@@ -112,27 +112,6 @@ out:
 	return rv;
 }
 
-static CK_RV deserialize_indirect_attribute(struct pkcs11_attribute_head *obj,
-					    CK_ATTRIBUTE_PTR attribute)
-{
-	CK_ULONG count = 0;
-	CK_ATTRIBUTE_PTR attr = NULL;
-
-	switch (attribute->type) {
-	/* These are serialized each separately */
-	case CKA_DERIVE_TEMPLATE:
-	case CKA_WRAP_TEMPLATE:
-	case CKA_UNWRAP_TEMPLATE:
-		count = attribute->ulValueLen / sizeof(CK_ATTRIBUTE);
-		attr = (CK_ATTRIBUTE_PTR)attribute->pValue;
-		break;
-	default:
-		return CKR_GENERAL_ERROR;
-	}
-
-	return deserialize_ck_attributes(obj->data, attr, count);
-}
-
 static int ck_attr_is_ulong(CK_ATTRIBUTE_TYPE attribute_id)
 {
 	switch (attribute_id) {
@@ -152,7 +131,13 @@ static int ck_attr_is_ulong(CK_ATTRIBUTE_TYPE attribute_id)
 	}
 }
 
-static CK_RV serialize_ck_attribute(struct serializer *obj, CK_ATTRIBUTE *attr)
+/*
+ * @query: the attributes are a C_GetAttributeValue() request. The TA only
+ * reads the identifiers and sizes, so attribute arrays (templates) are sent
+ * as plain buffers of the caller's size, not as nested templates.
+ */
+static CK_RV serialize_ck_attribute(struct serializer *obj, CK_ATTRIBUTE *attr,
+				    bool query)
 {
 	CK_MECHANISM_TYPE *type = NULL;
 	uint32_t pkcs11_size = 0;
@@ -170,6 +155,11 @@ static CK_RV serialize_ck_attribute(struct serializer *obj, CK_ATTRIBUTE *attr)
 	case CKA_DERIVE_TEMPLATE:
 	case CKA_WRAP_TEMPLATE:
 	case CKA_UNWRAP_TEMPLATE:
+		if (query) {
+			pkcs11_pdata = attr->pValue;
+			pkcs11_size = attr->pValue ? attr->ulValueLen : 0;
+			break;
+		}
 		return serialize_indirect_attribute(obj, attr);
 	case CKA_ALLOWED_MECHANISMS:
 		n = attr->ulValueLen / sizeof(CK_ULONG);
@@ -230,9 +220,9 @@ out:
 	return rv;
 }
 
-/* CK attribute reference arguments are list of attribute item */
-CK_RV serialize_ck_attributes(struct serializer *obj,
-			      CK_ATTRIBUTE_PTR attributes, CK_ULONG count)
+static CK_RV serialize_attributes(struct serializer *obj,
+				  CK_ATTRIBUTE_PTR attributes, CK_ULONG count,
+				  bool query)
 {
 	CK_ULONG n = 0;
 	CK_RV rv = CKR_OK;
@@ -242,7 +232,7 @@ CK_RV serialize_ck_attributes(struct serializer *obj,
 		return rv;
 
 	for (n = 0; n < count; n++) {
-		rv = serialize_ck_attribute(obj, attributes + n);
+		rv = serialize_ck_attribute(obj, attributes + n, query);
 		if (rv)
 			break;
 	}
@@ -253,6 +243,19 @@ CK_RV serialize_ck_attributes(struct serializer *obj,
 		finalize_serial_object(obj);
 
 	return rv;
+}
+
+/* CK attribute reference arguments are list of attribute item */
+CK_RV serialize_ck_attributes(struct serializer *obj,
+			      CK_ATTRIBUTE_PTR attributes, CK_ULONG count)
+{
+	return serialize_attributes(obj, attributes, count, false);
+}
+
+CK_RV serialize_ck_attributes_query(struct serializer *obj,
+				    CK_ATTRIBUTE_PTR attributes, CK_ULONG count)
+{
+	return serialize_attributes(obj, attributes, count, true);
 }
 
 static CK_RV deserialize_mecha_list(CK_MECHANISM_TYPE *dst, void *src,
@@ -333,7 +336,8 @@ static CK_RV deserialize_ck_attribute(struct pkcs11_attribute_head *in,
 	case CKA_DERIVE_TEMPLATE:
 	case CKA_WRAP_TEMPLATE:
 	case CKA_UNWRAP_TEMPLATE:
-		rv = deserialize_indirect_attribute(in, out->pValue);
+		/* The TA does not return attribute arrays (yet) */
+		out->ulValueLen = CK_UNAVAILABLE_INFORMATION;
 		break;
 	case CKA_ALLOWED_MECHANISMS:
 		rv = deserialize_mecha_list(out->pValue, data,
