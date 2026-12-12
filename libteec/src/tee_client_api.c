@@ -251,9 +251,13 @@ static TEEC_Result teec_pre_process_whole(
 			struct tee_ioctl_param *param)
 {
 	const uint32_t inout = TEEC_MEM_INPUT | TEEC_MEM_OUTPUT;
-	uint32_t flags = memref->parent->flags & inout;
-	TEEC_SharedMemory *shm = NULL;
+	uint32_t flags = 0;
+	TEEC_SharedMemory *shm = memref->parent;
 
+	if (!shm)
+		return TEEC_ERROR_BAD_PARAMETERS;
+
+	flags = shm->flags & inout;
 	if (flags == inout)
 		param->attr = TEE_IOCTL_PARAM_ATTR_TYPE_MEMREF_INOUT;
 	else if (flags & TEEC_MEM_INPUT)
@@ -263,7 +267,6 @@ static TEEC_Result teec_pre_process_whole(
 	else
 		return TEEC_ERROR_BAD_PARAMETERS;
 
-	shm = memref->parent;
 	/*
 	 * We're using a shadow buffer in this reference, copy the real buffer
 	 * into the shadow buffer if needed. We'll copy it back once we've
@@ -304,7 +307,7 @@ static TEEC_Result teec_pre_process_partial(uint32_t param_type,
 
 	shm = memref->parent;
 
-	if ((shm->flags & req_shm_flags) != req_shm_flags)
+	if (!shm || (shm->flags & req_shm_flags) != req_shm_flags)
 		return TEEC_ERROR_BAD_PARAMETERS;
 
 	if ((memref->offset + memref->size < memref->offset) ||
@@ -615,7 +618,10 @@ TEEC_Result TEEC_OpenSession(TEEC_Context *ctx, TEEC_Session *session,
 	memset(&shm, 0, sizeof(shm));
 	memset(&buf_data, 0, sizeof(buf_data));
 
-	if (!ctx || !session) {
+	if (!ctx || !session || !destination ||
+	    (!connection_data &&
+	     (connection_method == TEEC_LOGIN_GROUP ||
+	      connection_method == TEEC_LOGIN_GROUP_APPLICATION))) {
 		eorig = TEEC_ORIGIN_API;
 		res = TEEC_ERROR_BAD_PARAMETERS;
 		goto out;
