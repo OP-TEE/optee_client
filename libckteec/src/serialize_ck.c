@@ -166,13 +166,24 @@ static CK_RV serialize_ck_attribute(struct serializer *obj, CK_ATTRIBUTE *attr,
 		}
 		return serialize_indirect_attribute(obj, attr);
 	case CKA_ALLOWED_MECHANISMS:
+		if (!attr->pValue)
+			break;
+
 		n = attr->ulValueLen / sizeof(CK_ULONG);
 		if (n > UINT32_MAX / sizeof(uint32_t))
 			return CKR_ARGUMENTS_BAD;
 		pkcs11_size = n * sizeof(uint32_t);
-		mech_buf = malloc(pkcs11_size);
+		if (!pkcs11_size)
+			break;
+
+		/* In a get request pValue is an output buffer: don't read it */
+		mech_buf = calloc(1, pkcs11_size);
 		if (!mech_buf)
 			return CKR_HOST_MEMORY;
+
+		pkcs11_pdata = mech_buf;
+		if (query)
+			break;
 
 		type = attr->pValue;
 		for (m = 0; m < n; m++) {
@@ -182,7 +193,6 @@ static CK_RV serialize_ck_attribute(struct serializer *obj, CK_ATTRIBUTE *attr,
 				goto out;
 			}
 		}
-		pkcs11_pdata = mech_buf;
 		break;
 	/* Attributes which data value do not need conversion (aside ulong) */
 	default:
