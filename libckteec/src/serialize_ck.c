@@ -157,7 +157,11 @@ static CK_RV serialize_ck_attribute(struct serializer *obj, CK_ATTRIBUTE *attr,
 	case CKA_UNWRAP_TEMPLATE:
 		if (query) {
 			pkcs11_pdata = attr->pValue;
-			pkcs11_size = attr->pValue ? attr->ulValueLen : 0;
+			if (attr->pValue) {
+				pkcs11_size = attr->ulValueLen;
+				if (pkcs11_size != attr->ulValueLen)
+					return CKR_ARGUMENTS_BAD;
+			}
 			break;
 		}
 		return serialize_indirect_attribute(obj, attr);
@@ -197,6 +201,8 @@ static CK_RV serialize_ck_attribute(struct serializer *obj, CK_ATTRIBUTE *attr,
 			pkcs11_size = sizeof(uint32_t);
 		} else {
 			pkcs11_size = attr->ulValueLen;
+			if (pkcs11_size != attr->ulValueLen)
+				return CKR_ARGUMENTS_BAD;
 		}
 		break;
 	}
