@@ -115,6 +115,9 @@ CK_RV ck_derive_key(CK_SESSION_HANDLE session, CK_MECHANISM_PTR mechanism,
 		    CK_OBJECT_HANDLE base_key, CK_ATTRIBUTE_PTR attribs,
 		    CK_ULONG count, CK_OBJECT_HANDLE_PTR handle);
 
+CK_RV ck_terminate_operation(CK_SESSION_HANDLE session,
+			     enum pkcs11_ta_cmd command);
+
 CK_RV ck_release_active_processing(CK_SESSION_HANDLE session,
 				   enum pkcs11_ta_cmd command);
 

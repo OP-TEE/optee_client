@@ -107,6 +107,21 @@ CK_RV ck_destroy_object(CK_SESSION_HANDLE session, CK_OBJECT_HANDLE obj)
 	return rv;
 }
 
+/*
+ * PKCS#11 v3.0: a C_*Init() call with a NULL mechanism terminates the active
+ * operation of that kind; there is nothing to do if none is active.
+ */
+CK_RV ck_terminate_operation(CK_SESSION_HANDLE session,
+			     enum pkcs11_ta_cmd command)
+{
+	CK_RV rv = ck_release_active_processing(session, command);
+
+	if (rv == CKR_OPERATION_NOT_INITIALIZED)
+		return CKR_OK;
+
+	return rv;
+}
+
 CK_RV ck_encdecrypt_init(CK_SESSION_HANDLE session,
 			 CK_MECHANISM_PTR mechanism,
 			 CK_OBJECT_HANDLE key,
@@ -121,7 +136,9 @@ CK_RV ck_encdecrypt_init(CK_SESSION_HANDLE session,
 	char *buf = NULL;
 
 	if (!mechanism)
-		return CKR_ARGUMENTS_BAD;
+		return ck_terminate_operation(session, decrypt ?
+					      PKCS11_CMD_DECRYPT_UPDATE :
+					      PKCS11_CMD_ENCRYPT_UPDATE);
 
 	rv = serialize_ck_mecha_params(&obj, mechanism);
 	if (rv)
@@ -377,7 +394,7 @@ CK_RV ck_digest_init(CK_SESSION_HANDLE session, CK_MECHANISM_PTR mechanism)
 	uint8_t *buf = NULL;
 
 	if (!mechanism)
-		return CKR_ARGUMENTS_BAD;
+		return ck_terminate_operation(session, PKCS11_CMD_DIGEST_UPDATE);
 
 	rv = serialize_ck_mecha_params(&obj, mechanism);
 	if (rv)
@@ -645,7 +662,9 @@ CK_RV ck_signverify_init(CK_SESSION_HANDLE session,
 	char *buf = NULL;
 
 	if (!mechanism)
-		return CKR_ARGUMENTS_BAD;
+		return ck_terminate_operation(session, sign ?
+					      PKCS11_CMD_SIGN_UPDATE :
+					      PKCS11_CMD_VERIFY_UPDATE);
 
 	rv = serialize_ck_mecha_params(&obj, mechanism);
 	if (rv)
