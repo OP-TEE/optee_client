@@ -433,7 +433,7 @@ static CK_RV serialize_mecha_aes_ctr(struct serializer *obj,
 	CK_RV rv = CKR_GENERAL_ERROR;
 	uint32_t size = 0;
 
-	if (!param)
+	if (!param || mecha->ulParameterLen != sizeof(*param))
 		return CKR_MECHANISM_PARAM_INVALID;
 
 	rv = serialize_32b(obj, obj->type);
@@ -463,7 +463,7 @@ static CK_RV serialize_mecha_aes_gcm(struct serializer *obj,
 	CK_RV rv = CKR_GENERAL_ERROR;
 	CK_ULONG aad_len = 0;
 
-	if (!param)
+	if (!param || mecha->ulParameterLen != sizeof(*param))
 		return CKR_MECHANISM_PARAM_INVALID;
 
 	/* AAD is not manadatory */
@@ -528,7 +528,7 @@ static CK_RV serialize_mecha_key_deriv_str(struct serializer *obj,
 	CK_RV rv = CKR_GENERAL_ERROR;
 	uint32_t size = 0;
 
-	if (!param)
+	if (!param || mecha->ulParameterLen != sizeof(*param))
 		return CKR_MECHANISM_PARAM_INVALID;
 
 	rv = serialize_32b(obj, obj->type);
@@ -554,7 +554,7 @@ static CK_RV serialize_mecha_ecdh1_derive_param(struct serializer *obj,
 	CK_RV rv = CKR_GENERAL_ERROR;
 	size_t params_size = 0;
 
-	if (!params)
+	if (!params || mecha->ulParameterLen != sizeof(*params))
 		return CKR_MECHANISM_PARAM_INVALID;
 
 	params_size = 3 * sizeof(uint32_t) + params->ulSharedDataLen +
@@ -607,6 +607,12 @@ static CK_RV serialize_mecha_hkdf_derive_param(struct serializer *obj,
 	CK_HKDF_PARAMS_PTR params = mecha->pParameter;
 	CK_RV rv = CKR_GENERAL_ERROR;
 	size_t params_size = 0;
+
+	if (!params)
+		return CKR_MECHANISM_PARAM_INVALID;
+
+	if (mecha->ulParameterLen != sizeof(*params))
+		return CKR_ARGUMENTS_BAD;
 
 	if (params->ulSaltLen > UINT32_MAX ||
 	    params->ulInfoLen > UINT32_MAX ||
@@ -667,7 +673,7 @@ static CK_RV serialize_mecha_aes_cbc_encrypt_data(struct serializer *obj,
 	CK_RV rv = CKR_GENERAL_ERROR;
 	uint32_t size = 0;
 
-	if (!param)
+	if (!param || mecha->ulParameterLen != sizeof(*param))
 		return CKR_MECHANISM_PARAM_INVALID;
 
 	if (param->length > UINT32_MAX - sizeof(param->iv) - sizeof(uint32_t))
@@ -776,13 +782,16 @@ static CK_RV serialize_mecha_rsa_aes_key_wrap(struct serializer *obj,
 	CK_RV rv = CKR_GENERAL_ERROR;
 	size_t params_size = 0;
 
-	if (!params || !params->pOAEPParams)
+	if (!params)
 		return CKR_MECHANISM_PARAM_INVALID;
 
 	if (mecha->ulParameterLen != sizeof(*params))
 		return CKR_ARGUMENTS_BAD;
 
 	aes_params = params->pOAEPParams;
+	if (!aes_params)
+		return CKR_MECHANISM_PARAM_INVALID;
+
 	params_size = 5 * sizeof(uint32_t) + aes_params->ulSourceDataLen;
 
 	rv = serialize_32b(obj, obj->type);
